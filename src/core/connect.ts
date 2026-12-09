@@ -18,3 +18,14 @@ export function parseConnectHash(hash: string): { url: string; token: string } |
     return null;
   }
 }
+
+/**
+ * Enlace de «Entrar» con la cuenta indicada (`authuser`): si el navegador tiene varias cuentas de Google abiertas,
+ * Apps Script usaría la principal y daría «No se puede abrir el archivo».
+ */
+export function loginLink(login: string, email?: string): string {
+  if (!login || !email) return login;
+  const u = new URL(login);
+  u.searchParams.set('authuser', email);
+  return u.toString();
+}

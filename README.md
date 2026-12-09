@@ -42,6 +42,7 @@ Usa la cuenta de Google con la que das clase en Classroom.
 7. **Entrar con Google** (para no copiar la URL y el token en cada dispositivo): **Implementar → Nueva implementación → Aplicación web**, otra vez, pero con Ejecutar como: **Usuario que accede** y Acceso: **Cualquier usuario con cuenta de Google**. Copia su URL y pégala en la app, en **Más → Conexión y copias → Entrar desde otro dispositivo**.
    - En un dispositivo nuevo, abre ese enlace (con **Enviarme el enlace por correo** te llega a tu Gmail), entra con tu cuenta de Google y pulsa **Abrir el cuaderno**: queda conectado.
    - Solo funciona con la cuenta dueña del Apps Script. Con cualquier otra cuenta, la página no da nada.
+   - Si el navegador tiene varias cuentas de Google, el enlace del correo ya indica cuál usar (`authuser`). La cuenta del cuaderno tiene que estar abierta en Google en ese navegador, aunque no sea la principal.
    - Opcional: si guardas ese enlace como variable `LOGIN_URL` del repositorio (**Settings → Secrets and variables → Actions → Variables**), la app muestra el botón **Entrar con Google** en cualquier dispositivo sin conectar.
 
 Para **actualizar el Apps Script** cuando cambie: pega de nuevo `Code.gs` y `appsscript.json` y ejecuta `autorizar`. Luego ve a **Implementar → Gestionar implementaciones → lápiz → Nueva versión** en cada implementación. Las URL no cambian.

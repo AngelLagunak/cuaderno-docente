@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { callScript, pingScript } from '../data/api';
-import { EXEC_RE } from '../core/connect';
+import { EXEC_RE, loginLink } from '../core/connect';
 import { autoOn, exportAll, restoreBackup, syncNow, useSyncStatus } from '../data/sync';
 import { parseBackup } from '../core/io';
 import type { Backup } from '../core/io';
@@ -101,8 +101,8 @@ function LoginPanel({ user, login, onLogin }: { user: string; login: string; onL
       <div className="row">
         <button className="small" disabled={val.trim() === login} onClick={save}>Guardar</button>
         <button className="small on" disabled={!login} onClick={mail}>Enviarme el enlace por correo</button>
-        {login && <a className="small linkbtn" href={login} target="_blank" rel="noopener noreferrer">Probar enlace</a>}
-        {login && <button className="small" onClick={() => navigator.clipboard?.writeText(login).then(() => setMsg('Enlace copiado.'), () => setMsg('No se pudo copiar.'))}>Copiar enlace</button>}
+        {login && <a className="small linkbtn" href={loginLink(login, user)} target="_blank" rel="noopener noreferrer">Probar enlace</a>}
+        {login && <button className="small" onClick={() => navigator.clipboard?.writeText(loginLink(login, user)).then(() => setMsg('Enlace copiado.'), () => setMsg('No se pudo copiar.'))}>Copiar enlace</button>}
       </div>
       {login && <p className="mute">«Probar enlace» abre la página de «Entrar»: debe saludarte con tu cuenta y mostrar «Abrir el cuaderno». Si dice que no está preparado, pulsa «Probar conexión» en la conexión manual y vuelve a probar.</p>}
       {!login && <p className="mute">Cómo crearlo (una vez): en el Apps Script, <b>Implementar → Nueva implementación → Aplicación web</b>, con «Ejecutar como: <b>usuario que accede</b>» y «Acceso: <b>cualquier usuario con cuenta de Google</b>». Copia su URL y pégala aquí.</p>}

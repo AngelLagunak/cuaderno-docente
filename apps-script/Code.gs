@@ -50,7 +50,7 @@ function doGet() {
     return page_('Aún no está preparado', '<p>En un dispositivo ya conectado, abre <b>Más → Conexión y copias</b> y pulsa <b>Probar conexión</b>. Después vuelve a abrir este enlace.</p>');
   }
   if (!who || who.toLowerCase() !== owner.toLowerCase()) {
-    return page_('Esta cuenta no tiene acceso', '<p>' + (who ? 'Has entrado como <b>' + esc_(who) + '</b>. ' : '') + 'Entra en Google con la cuenta del cuaderno y vuelve a abrir este enlace.</p>');
+    return page_('Esta cuenta no tiene acceso', '<p>' + (who ? 'Has entrado como <b>' + esc_(who) + '</b>. ' : '') + 'Abre el enlace que te llega por correo desde la app (lleva la cuenta del cuaderno) o añade esa cuenta en Google sin quitar la tuya y vuelve a abrirlo.</p>');
   }
   var link = app + '#conectar=' + Utilities.base64EncodeWebSafe(JSON.stringify({ u: api, t: token }), Utilities.Charset.UTF_8);
   return page_('Hola, ' + who, '<p>Pulsa el botón para abrir el cuaderno conectado a tu Drive en este dispositivo.</p>'
@@ -357,6 +357,8 @@ function loginMail_() {
   var p = PropertiesService.getScriptProperties();
   var url = p.getProperty('LOGIN_URL'), me = Session.getEffectiveUser().getEmail();
   if (!url) throw new Error('Primero guarda el enlace de «Entrar».');
+  // Con varias cuentas de Google en el navegador, Apps Script usaría la principal: se indica la del cuaderno.
+  url += (url.indexOf('?') < 0 ? '?' : '&') + 'authuser=' + encodeURIComponent(me);
   MailApp.sendEmail({ to: me, name: 'Cuaderno docente', subject: 'Enlace para entrar en tu cuaderno',
     body: 'Abre este enlace en el dispositivo que quieras conectar. Te pedirá entrar con tu cuenta de Google (' + me + '):\n\n' + url
       + '\n\nSolo funciona con tu cuenta: si otra persona lo abre, no verá nada.' });

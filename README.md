@@ -39,7 +39,12 @@ Usa la cuenta de Google con la que das clase en Classroom.
 5. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: **Yo**. Acceso: **Cualquier usuario**. Copia la URL (termina en `/exec`).
 6. En la app, **Más → Conexión y copias**: pega la URL y el token, y pulsa **Probar conexión**.
 
-Para **actualizar el Apps Script** cuando cambie: pega de nuevo `Code.gs` y `appsscript.json` y ejecuta `autorizar`. Luego ve a **Implementar → Gestionar implementaciones → lápiz → Nueva versión**. La URL no cambia.
+7. **Entrar con Google** (para no copiar la URL y el token en cada dispositivo): **Implementar → Nueva implementación → Aplicación web**, otra vez, pero con Ejecutar como: **Usuario que accede** y Acceso: **Cualquier usuario con cuenta de Google**. Copia su URL y pégala en la app, en **Más → Conexión y copias → Entrar desde otro dispositivo**.
+   - En un dispositivo nuevo, abre ese enlace (con **Enviarme el enlace por correo** te llega a tu Gmail), entra con tu cuenta de Google y pulsa **Abrir el cuaderno**: queda conectado.
+   - Solo funciona con la cuenta dueña del Apps Script. Con cualquier otra cuenta, la página no da nada.
+   - Opcional: si guardas ese enlace como variable `LOGIN_URL` del repositorio (**Settings → Secrets and variables → Actions → Variables**), la app muestra el botón **Entrar con Google** en cualquier dispositivo sin conectar.
+
+Para **actualizar el Apps Script** cuando cambie: pega de nuevo `Code.gs` y `appsscript.json` y ejecuta `autorizar`. Luego ve a **Implementar → Gestionar implementaciones → lápiz → Nueva versión** en cada implementación. Las URL no cambian.
 
 Notas:
 - Los comentarios de Classroom no salen en su API. La app los lee de los avisos que Classroom manda por correo, así que deja activadas esas notificaciones. Si tu centro bloquea el permiso de correo, todo lo demás sigue funcionando.
@@ -69,7 +74,8 @@ El detalle está en [SECURITY.md](SECURITY.md).
 
 - El repositorio es público y solo tiene el código. Nunca subas datos del alumnado ni tu token.
 - Los datos viven en el navegador (IndexedDB) y en un archivo `cuaderno-docente-db.json` de tu Drive. Nadie más tiene acceso.
-- El token protege tu Apps Script. Si lo compartes por error, ejecuta `generarToken` de nuevo y pégalo en la app.
+- El token protege tu Apps Script. Si lo compartes por error, ejecuta `generarToken` de nuevo y pégalo en la app (o vuelve a entrar con Google).
+- El enlace de «Entrar» no lleva el token: solo conecta a quien entra con tu cuenta de Google. La conexión vuelve a la app en la parte de la dirección tras `#`, que no llega a ningún servidor, y la app la borra de la barra de direcciones y pide confirmación antes de guardarla.
 
 ## Desarrollo
 

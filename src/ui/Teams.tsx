@@ -3,7 +3,8 @@ import { commentTeam, gradeTeam, saveGrade, saveItemGrade, saveTeams, uid, undoa
 import { activityBase } from '../core/evaluation';
 import type { StudentGrades } from '../core/evaluation';
 import { adjusted, copyTeams, makeTeams, moveStudent } from '../core/teams';
-import type { Activity, CNode, Rubric, Student, Team, TeamMark } from '../core/model';
+import type { Activity, CNode, Grade, Group, Rubric, Student, Team, TeamMark } from '../core/model';
+import { PushGrades } from './ClassroomPanel';
 import { Cell, fmt, raw } from './cells';
 
 const short = (s: Student) => `${s.firstName.split(/\s+/)[0]} ${s.lastName.split(/\s+/)[0]}`;
@@ -112,7 +113,7 @@ export function TeamBuilder(p: { teams: Team[]; students: Student[]; others: Act
  */
 export function Teams(p: {
   act: Activity; acts: Activity[]; students: Student[]; items: CNode[]; rubric?: Rubric; sgOf: (s: Student) => StudentGrades;
-  onStudent: (s: Student) => void; onMsg: (m: string) => void;
+  onStudent: (s: Student) => void; onMsg: (m: string) => void; group?: Group; grades?: Grade[];
 }) {
   const { act, students, items, rubric, sgOf } = p;
   const teams = act.teams ?? [];
@@ -182,6 +183,7 @@ export function Teams(p: {
           </section>
         );
       })}
+      {p.group && p.grades && !act.formative && <div className="row"><PushGrades act={act} group={p.group} students={students} grades={p.grades} onMsg={p.onMsg} /></div>}
       {teams.length > 0 && <p className="mute">La nota del equipo se copia a sus integrantes. Pulsa un nombre para ajustar su nota: la conservará aunque cambies la del equipo, hasta que pulses «Igualar».</p>}
     </div>
   );

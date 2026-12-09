@@ -420,7 +420,7 @@ export function Notebook({ subject, focusAct, onProgress, onStudent }: { subject
       )}
 
       {students.length > 0 && acts.length > 0 && view === 'act' && act && curMode === 'teams' && (
-        <Teams key={act.id} act={act} acts={acts} students={students} items={actItems(act)} rubric={rubricOf(act)} sgOf={sgOf} onMsg={setMsg}
+        <Teams key={act.id} act={act} acts={acts} students={students} group={group} grades={grRaw ?? []} items={actItems(act)} rubric={rubricOf(act)} sgOf={sgOf} onMsg={setMsg}
           onStudent={(s) => { setStuIdx(students.findIndex((x) => x.id === s.id)); setMode('one'); window.scrollTo(0, 0); }} />
       )}
 

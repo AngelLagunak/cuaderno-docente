@@ -23,8 +23,38 @@ function id_(v, name) {
   return s;
 }
 
+// URL de una aplicación web de Apps Script (también la de cuentas de centro: /a/macros/dominio/…).
+var EXEC_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+\/|macros\/)s\/[A-Za-z0-9_-]{20,120}\/exec$/;
+// Dirección de la app (p. ej. https://usuario.github.io/cuaderno-docente/).
+var APP_RE = /^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/-]{0,200}$/;
+
+function esc_(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+function page_(title, html) {
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<div style="font-family:system-ui,sans-serif;max-width:420px;margin:40px auto;padding:0 16px;line-height:1.5">'
+    + '<h2>' + esc_(title) + '</h2>' + html + '</div>').setTitle('Cuaderno docente');
+}
+
+/**
+ * Entrar con la cuenta de Google. Solo funciona en la implementación «Entrar» (se ejecuta como el usuario que accede):
+ * si quien entra es el dueño del cuaderno, se le devuelve a la app con la conexión puesta. A cualquier otra cuenta (o a
+ * un visitante anónimo) no se le da nada.
+ */
 function doGet() {
-  return json_({ ok: false, error: '405' });
+  var p = PropertiesService.getScriptProperties();
+  var owner = p.getProperty('OWNER'), app = p.getProperty('APP_URL'), api = p.getProperty('API_URL'), token = p.getProperty('TOKEN');
+  var who = '';
+  try { who = Session.getActiveUser().getEmail() || ''; } catch (e) { who = ''; }
+  if (!owner || !app || !api || !token) {
+    return page_('Aún no está preparado', '<p>En un dispositivo ya conectado, abre <b>Más → Conexión y copias</b> y pulsa <b>Probar conexión</b>. Después vuelve a abrir este enlace.</p>');
+  }
+  if (!who || who.toLowerCase() !== owner.toLowerCase()) {
+    return page_('Esta cuenta no tiene acceso', '<p>' + (who ? 'Has entrado como <b>' + esc_(who) + '</b>. ' : '') + 'Entra en Google con la cuenta del cuaderno y vuelve a abrir este enlace.</p>');
+  }
+  var link = app + '#conectar=' + Utilities.base64EncodeWebSafe(JSON.stringify({ u: api, t: token }), Utilities.Charset.UTF_8);
+  return page_('Hola, ' + who, '<p>Pulsa el botón para abrir el cuaderno conectado a tu Drive en este dispositivo.</p>'
+    + '<p><a href="' + esc_(link) + '" target="_top" style="display:inline-block;padding:12px 20px;background:#1f4e8c;color:#fff;border-radius:10px;text-decoration:none;font-weight:600">Abrir el cuaderno</a></p>');
 }
 
 function doPost(e) {
@@ -43,7 +73,13 @@ function doPost(e) {
     if (req.days !== undefined) req.days = Math.min(60, Math.max(1, Math.floor(Number(req.days)) || 14));
     switch (req.action) {
       case 'ping':
-        out = { ok: true, data: { pong: true, user: Session.getEffectiveUser().getEmail(), time: new Date().toISOString() } };
+        out = { ok: true, data: ping_(req) };
+        break;
+      case 'login.set':
+        out = { ok: true, data: loginSet_(req) };
+        break;
+      case 'login.mail':
+        out = { ok: true, data: loginMail_() };
         break;
       case 'classroom.courses':
         out = { ok: true, data: courses_() };
@@ -296,6 +332,37 @@ function announce_(req) {
   return { id: r.id };
 }
 
+// ---------- Entrar con Google ----------
+
+// Guarda quién es el dueño, la dirección de la app y la URL de esta API: los necesita la página de «Entrar».
+function ping_(req) {
+  var p = PropertiesService.getScriptProperties();
+  var me = Session.getEffectiveUser().getEmail();
+  if (me) p.setProperty('OWNER', me);
+  if (typeof req.app === 'string' && APP_RE.test(req.app)) p.setProperty('APP_URL', req.app);
+  if (typeof req.api === 'string' && EXEC_RE.test(req.api)) p.setProperty('API_URL', req.api);
+  return { pong: true, user: me, time: new Date().toISOString(), login: p.getProperty('LOGIN_URL') || '' };
+}
+
+function loginSet_(req) {
+  var url = String(req.login || '').trim();
+  if (url && !EXEC_RE.test(url)) throw new Error('El enlace no es el de una implementación de Apps Script (termina en /exec).');
+  var p = PropertiesService.getScriptProperties();
+  if (url) p.setProperty('LOGIN_URL', url); else p.deleteProperty('LOGIN_URL');
+  return { login: url };
+}
+
+// Envía al dueño (y solo a él) el enlace para entrar desde otro dispositivo. El enlace no lleva el token.
+function loginMail_() {
+  var p = PropertiesService.getScriptProperties();
+  var url = p.getProperty('LOGIN_URL'), me = Session.getEffectiveUser().getEmail();
+  if (!url) throw new Error('Primero guarda el enlace de «Entrar».');
+  MailApp.sendEmail({ to: me, name: 'Cuaderno docente', subject: 'Enlace para entrar en tu cuaderno',
+    body: 'Abre este enlace en el dispositivo que quieras conectar. Te pedirá entrar con tu cuenta de Google (' + me + '):\n\n' + url
+      + '\n\nSolo funciona con tu cuenta: si otra persona lo abre, no verá nada.' });
+  return { to: me };
+}
+
 // ---------- Correo ----------
 
 function mail_(messages) {
@@ -402,6 +469,7 @@ function instalarCopiaDiaria() {
 function generarToken() {
   var t = Utilities.getUuid() + Utilities.getUuid();
   PropertiesService.getScriptProperties().setProperty('TOKEN', t.replace(/-/g, ''));
+  PropertiesService.getScriptProperties().setProperty('OWNER', Session.getEffectiveUser().getEmail());
   Logger.log('TOKEN: ' + t.replace(/-/g, ''));
 }
 

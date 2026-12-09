@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { callScript } from '../data/api';
+import { callScript, pingScript } from '../data/api';
+import { EXEC_RE } from '../core/connect';
 import { autoOn, exportAll, restoreBackup, syncNow, useSyncStatus } from '../data/sync';
 import { parseBackup } from '../core/io';
 import type { Backup } from '../core/io';
@@ -73,11 +74,49 @@ export function BackupPanel() {
   );
 }
 
+/** Entrar desde otros dispositivos con la cuenta de Google (implementación «Entrar» del Apps Script). */
+function LoginPanel({ user, login, onLogin }: { user: string; login: string; onLogin: (u: string) => void }) {
+  const [val, setVal] = useState(login);
+  const [msg, setMsg] = useState('');
+  useEffect(() => setVal(login), [login]);
+  async function save() {
+    const v = val.trim();
+    if (v && !EXEC_RE.test(v)) return setMsg('Pega la URL de la implementación «Entrar» (empieza por https://script.google.com y termina en /exec).');
+    try { await callScript('login.set', { login: v }); localStorage.setItem('loginUrl', v); onLogin(v); setMsg(v ? 'Guardado.' : 'Quitado.'); }
+    catch (e) { setMsg('Error: ' + (e as Error).message); }
+  }
+  async function mail() {
+    setMsg('Enviando…');
+    try { const r = await callScript<{ to: string }>('login.mail'); setMsg(`Enviado a ${r.to}. Ábrelo en el otro dispositivo.`); }
+    catch (e) { setMsg('Error: ' + (e as Error).message); }
+  }
+  return (
+    <div className="card form">
+      <b>Entrar desde otro dispositivo</b>
+      <p className="mute">Conectado{user ? ` como ${user}` : ''}. Para usar el cuaderno en otro móvil u ordenador no hace falta copiar la URL ni el token: abre allí el enlace de «Entrar» y entra con tu cuenta de Google. Solo funciona con tu cuenta.</p>
+      <label>Enlace de «Entrar» (implementación del Apps Script que se ejecuta como el usuario que accede)
+        <input className="full" value={val} onChange={(e) => setVal(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+      <div className="row">
+        <button className="small" disabled={val.trim() === login} onClick={save}>Guardar</button>
+        <button className="small on" disabled={!login} onClick={mail}>Enviarme el enlace por correo</button>
+        {login && <button className="small" onClick={() => navigator.clipboard?.writeText(login).then(() => setMsg('Enlace copiado.'), () => setMsg('No se pudo copiar.'))}>Copiar enlace</button>}
+      </div>
+      {!login && <p className="mute">Cómo crearlo (una vez): en el Apps Script, <b>Implementar → Nueva implementación → Aplicación web</b>, con «Ejecutar como: <b>usuario que accede</b>» y «Acceso: <b>cualquier usuario con cuenta de Google</b>». Copia su URL y pégala aquí.</p>}
+      {msg && <p className="mute">{msg}</p>}
+    </div>
+  );
+}
+
 export function Settings() {
   const [url, setUrl] = useState(get('scriptUrl'));
   const [token, setToken] = useState(get('scriptToken'));
   const [online, setOnline] = useState(navigator.onLine);
   const [result, setResult] = useState('');
+  const [user, setUser] = useState('');
+  const [login, setLogin] = useState(get('loginUrl'));
+  const isOn = !!(get('scriptUrl') && get('scriptToken'));
+  const enter = import.meta.env.VITE_LOGIN_URL || get('loginUrl');
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -90,35 +129,54 @@ export function Settings() {
     };
   }, []);
 
-  async function ping() {
-    localStorage.setItem('scriptUrl', url.trim());
-    localStorage.setItem('scriptToken', token.trim());
-    setResult('Conectando…');
+  async function check(u: string, t: string, quiet = false) {
+    if (!quiet) setResult('Conectando…');
     try {
-      const r = await fetch(url.trim(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'ping', token: token.trim() }),
-      });
-      setResult(JSON.stringify(await r.json(), null, 2));
+      const r = await pingScript(u, t);
+      setUser(r.user);
+      if (r.login !== undefined) { setLogin(r.login); localStorage.setItem('loginUrl', r.login); }
+      if (!quiet) setResult(`Conectado con ${r.user}.`);
+      return true;
     } catch (e) {
-      setResult('Error: ' + String(e));
+      if (!quiet) setResult('Error: ' + (e as Error).message);
+      return false;
     }
+  }
+  // Al abrir la pantalla ya conectado: quién es y si hay enlace de «Entrar» (de paso, el Apps Script guarda la dirección de la app).
+  useEffect(() => { if (isOn && navigator.onLine) check(get('scriptUrl'), get('scriptToken'), true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function connect() {
+    if (await check(url, token)) { localStorage.setItem('scriptUrl', url.trim()); localStorage.setItem('scriptToken', token.trim()); }
   }
 
   return (
     <>
-    <div className="card">
-      <p>Conexión: {online ? '🟢 con conexión' : '🔴 sin conexión'}</p>
+    <p className="mute">Conexión: {online ? '🟢 con conexión' : '🔴 sin conexión'}</p>
+    {!isOn && (
+      <div className="card form">
+        <b>Conectar con tu Drive</b>
+        {enter ? (
+          <>
+            <p className="mute">Entra con la cuenta de Google del cuaderno. Volverás aquí con tus datos.</p>
+            <a className="btn on big" href={enter}>Entrar con Google</a>
+          </>
+        ) : (
+          <p className="mute">¿Ya usas el cuaderno en otro dispositivo? Allí, en esta misma pantalla, pulsa «Enviarme el enlace por correo» y ábrelo aquí: entrarás con tu cuenta de Google. Si es la primera vez, sigue la «Conexión manual».</p>
+        )}
+      </div>
+    )}
+    {isOn && <LoginPanel user={user} login={login} onLogin={setLogin} />}
+    <details className="card" open={!isOn && !enter}>
+      <summary><b>Conexión manual (URL y token)</b></summary>
       <label>URL del Apps Script
         <input className="full" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" />
       </label>
       <label>Token
         <input className="full" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />
       </label>
-      <button onClick={ping}>Probar conexión</button>
-      {result && <pre>{result}</pre>}
-    </div>
+      <button onClick={connect}>Probar conexión</button>
+      {result && <p className={result.startsWith('Error') ? 'warn' : 'mute'}>{result}</p>}
+    </details>
     <SyncPanel />
     <BackupPanel />
     </>

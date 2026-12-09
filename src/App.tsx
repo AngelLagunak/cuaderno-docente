@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, seed } from './data/db';
-import { purgeDeleted, startAutoSync, syncNow, useSyncStatus } from './data/sync';
+import { configured, purgeDeleted, startAutoSync, syncNow, useSyncStatus } from './data/sync';
+import { takeConnectLink } from './data/connectLink';
 import { Attendance } from './ui/Attendance';
 import { Comms } from './ui/Comms';
 import { Config } from './ui/Config';
@@ -84,7 +85,12 @@ export function App() {
   useEffect(() => {
     navigator.storage?.persist?.();
     seed().then(purgeDeleted).catch(console.error);
-    return startAutoSync();
+    // Vuelta de la página «Entrar» con Google: guarda la conexión y trae los datos.
+    const link = () => takeConnectLink().then((m) => { if (!m) return; if (configured()) syncNow(); alert(m); }).catch(console.error);
+    link();
+    window.addEventListener('hashchange', link);
+    const stop = startAutoSync();
+    return () => { window.removeEventListener('hashchange', link); stop(); };
   }, []);
 
   const subject = subjects?.find((s) => s.id === sid) ?? subjects?.[0];

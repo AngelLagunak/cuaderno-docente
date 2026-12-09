@@ -7,6 +7,7 @@
 
 ## Cómo se protege
 - **Apps Script.** La aplicación web es pública, así que toda petición debe traer un token secreto de 64 caracteres. Sin él no se ejecuta nada. Las entradas se validan (tablas, identificadores, direcciones de correo, tamaños) antes de usarlas.
+- **Entrar con Google.** La implementación «Entrar» se ejecuta con la cuenta de quien la abre, y solo devuelve la conexión si esa cuenta es la dueña del Apps Script. Siempre vuelve a la dirección de la app que el propio Apps Script guardó (no a una que venga en el enlace). La conexión viaja tras `#` (no llega a ningún servidor); la app la quita de la dirección, la comprueba y pide confirmación mostrando la cuenta antes de guardarla.
 - **Token.** Se guarda solo en el dispositivo. Si se filtra, ejecuta `generarToken` en el Apps Script y pega el nuevo en la app: el anterior deja de valer al instante.
 - **Navegador.** No se ejecuta HTML ni código que venga de datos. El único punto que genera HTML (la programación didáctica) escapa todo el texto. Las exportaciones a CSV neutralizan las fórmulas.
 - **Publicación.** Cada subida pasa comprobación de tipos, linter, tests y auditoría de dependencias antes de publicarse. Las acciones de GitHub van fijadas a un commit y con permisos mínimos.

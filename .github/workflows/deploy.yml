@@ -46,6 +46,10 @@ jobs:
       # Vulnerabilidades conocidas en lo que llega al navegador.
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
+        env:
+          # Opcional: enlace de la implementación «Entrar» del Apps Script (Settings → Secrets and variables → Actions →
+          # Variables → LOGIN_URL). Con él, la app muestra «Entrar con Google» en un dispositivo nuevo.
+          VITE_LOGIN_URL: ${{ vars.LOGIN_URL }}
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

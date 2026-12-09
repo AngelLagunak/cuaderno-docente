@@ -365,3 +365,4 @@ button.stuname:hover { color:var(--brand); text-decoration:underline; }
 .teamcard .members { border-top:1px solid var(--line2); padding-top:6px; }
 .cell.wide { width:100%; text-align:left; }
 a.btn { display:flex; align-items:center; justify-content:center; text-decoration:none; padding:14px 12px; border-radius:10px; border:1px solid var(--brand); background:var(--brand); color:var(--card); font-weight:600; }
+a.linkbtn { display:inline-flex; align-items:center; min-height:40px; padding:6px 12px; border:1px solid var(--line); border-radius:10px; text-decoration:none; color:var(--brand); font-weight:500; }

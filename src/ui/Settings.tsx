@@ -82,6 +82,7 @@ function LoginPanel({ user, login, onLogin }: { user: string; login: string; onL
   async function save() {
     const v = val.trim();
     if (v && !EXEC_RE.test(v)) return setMsg('Pega la URL de la implementación «Entrar» (empieza por https://script.google.com y termina en /exec).');
+    if (v && v === get('scriptUrl')) return setMsg('Esa es la URL de la conexión principal. «Entrar» es otra implementación distinta: Implementar → Nueva implementación, ejecutando como «Usuario que accede».');
     try { await callScript('login.set', { login: v }); localStorage.setItem('loginUrl', v); onLogin(v); setMsg(v ? 'Guardado.' : 'Quitado.'); }
     catch (e) { setMsg('Error: ' + (e as Error).message); }
   }
@@ -100,8 +101,10 @@ function LoginPanel({ user, login, onLogin }: { user: string; login: string; onL
       <div className="row">
         <button className="small" disabled={val.trim() === login} onClick={save}>Guardar</button>
         <button className="small on" disabled={!login} onClick={mail}>Enviarme el enlace por correo</button>
+        {login && <a className="small linkbtn" href={login} target="_blank" rel="noopener noreferrer">Probar enlace</a>}
         {login && <button className="small" onClick={() => navigator.clipboard?.writeText(login).then(() => setMsg('Enlace copiado.'), () => setMsg('No se pudo copiar.'))}>Copiar enlace</button>}
       </div>
+      {login && <p className="mute">«Probar enlace» abre la página de «Entrar»: debe saludarte con tu cuenta y mostrar «Abrir el cuaderno». Si dice que no está preparado, pulsa «Probar conexión» en la conexión manual y vuelve a probar.</p>}
       {!login && <p className="mute">Cómo crearlo (una vez): en el Apps Script, <b>Implementar → Nueva implementación → Aplicación web</b>, con «Ejecutar como: <b>usuario que accede</b>» y «Acceso: <b>cualquier usuario con cuenta de Google</b>». Copia su URL y pégala aquí.</p>}
       {msg && <p className="mute">{msg}</p>}
     </div>
@@ -114,6 +117,7 @@ export function Settings() {
   const [online, setOnline] = useState(navigator.onLine);
   const [result, setResult] = useState('');
   const [user, setUser] = useState('');
+  const [problem, setProblem] = useState('');
   const [login, setLogin] = useState(get('loginUrl'));
   const isOn = !!(get('scriptUrl') && get('scriptToken'));
   const enter = import.meta.env.VITE_LOGIN_URL || get('loginUrl');
@@ -133,12 +137,13 @@ export function Settings() {
     if (!quiet) setResult('Conectando…');
     try {
       const r = await pingScript(u, t);
-      setUser(r.user);
+      setUser(r.user); setProblem('');
       if (r.login !== undefined) { setLogin(r.login); localStorage.setItem('loginUrl', r.login); }
       if (!quiet) setResult(`Conectado con ${r.user}.`);
       return true;
     } catch (e) {
       if (!quiet) setResult('Error: ' + (e as Error).message);
+      else setProblem((e as Error).message);
       return false;
     }
   }
@@ -165,8 +170,9 @@ export function Settings() {
         )}
       </div>
     )}
+    {isOn && problem && <p className="card warn">La conexión de este dispositivo no funciona: {problem} Corrígela en «Conexión manual».</p>}
     {isOn && <LoginPanel user={user} login={login} onLogin={setLogin} />}
-    <details className="card" open={!isOn && !enter}>
+    <details className="card" open={(!isOn && !enter) || !!problem}>
       <summary><b>Conexión manual (URL y token)</b></summary>
       <label>URL del Apps Script
         <input className="full" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" />

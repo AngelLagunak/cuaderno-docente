@@ -366,3 +366,5 @@ button.stuname:hover { color:var(--brand); text-decoration:underline; }
 .cell.wide { width:100%; text-align:left; }
 a.btn { display:flex; align-items:center; justify-content:center; text-decoration:none; padding:14px 12px; border-radius:10px; border:1px solid var(--brand); background:var(--brand); color:var(--card); font-weight:600; }
 a.linkbtn { display:inline-flex; align-items:center; min-height:40px; padding:6px 12px; border:1px solid var(--line); border-radius:10px; text-decoration:none; color:var(--brand); font-weight:500; }
+.conduct b.good, .conduct span.good { color:var(--ok); }
+.conduct .issue b { min-width:48px; }

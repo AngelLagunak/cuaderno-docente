@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bar, BarChart, Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { db } from '../data/db';
-import { useCurrentGroupId, useGroups, useNodes, usePlannedSessions } from './hooks';
+import { useCurrentGroupId, useGroups, useNodes, usePlannedSessions, useSubjectCalendar } from './hooks';
 import { activityBase, finalResult, indexGrades, itemGrades, noGrades, profile, round, wmean } from '../core/evaluation';
-import { absenceSummary, outcome, scaleLabel } from '../core/rules';
+import { absenceSummary, conductLog, outcome, scaleLabel } from '../core/rules';
 import type { Num, Profile } from '../core/evaluation';
-import type { Student, Subject } from '../core/model';
+import type { Activity, Attendance, Student, Subject } from '../core/model';
 
 const fmt = (v: Num, d: number) => (v == null ? '—' : v.toFixed(d).replace('.', ','));
 const tick = { fill: 'currentColor', fontSize: 11 };
@@ -23,6 +23,7 @@ export function Reports({ subject, focusStudent }: { subject: Subject; focusStud
   const [view, setView] = useState<'student' | 'group'>('student');
   const [sid, setSid] = useState(focusStudent ?? '');
   const planned = usePlannedSessions(group, subject);
+  const cal = useSubjectCalendar(subject, group?.schoolYear);
   const [periodId, setPeriodId] = useState('');
   const [axisKey, setAxisKey] = useState('');
   const [cmp, setCmp] = useState<'none' | 'group' | 'terms'>('group');
@@ -187,6 +188,9 @@ export function Reports({ subject, focusStudent }: { subject: Subject; focusStud
               {gl && <p className="mute">Cada evaluación es la media de las {glPlural.toLowerCase()} evaluadas; cada criterio combina sus medidas con el peso de cada instrumento ({subject.instruments.map((i) => `${i.name} ${i.weight}`).join(', ')}).</p>}
             </div>
 
+            <Conduct subject={subject} rows={(atRaw ?? []).filter((r) => !r.deleted)} acts={acts} sg={sr.m} student={student}
+              termId={periodId} range={periodId ? cal?.terms[subject.terms.findIndex((t) => t.id === periodId)] : undefined} periodName={periodId ? termName(periodId) : 'todo el curso'} />
+
             <div className="card">
               <b>Perfil competencial</b> <span className="mute">{cmp === 'terms' ? 'por evaluación' : periodId ? termName(periodId) : 'todo el curso'}</span>
               {series.length > 0 && withData(series[0]) ? (
@@ -283,6 +287,42 @@ export function Reports({ subject, focusStudent }: { subject: Subject; focusStud
           </div>
         );
       })()}
+    </div>
+  );
+}
+
+const dm = (d: string) => d.slice(5).split('-').reverse().join('/');
+
+/** Comportamiento y entregas: marcas buenas y malas del aula (con fechas) y entregas fuera de plazo. */
+function Conduct(p: { subject: Subject; rows: Attendance[]; acts: Activity[]; sg: ReturnType<typeof noGrades>; student: Student; termId: string; range?: { start?: string; end?: string }; periodName: string }) {
+  const r = conductLog(p.subject, p.rows, p.acts, p.sg, p.student.id, { from: p.range?.start, to: p.range?.end, termId: p.termId || undefined });
+  const termName = (id: string) => p.subject.terms.find((t) => t.id === id)?.name.replace(' evaluación', '') ?? '';
+  return (
+    <div className="card conduct">
+      <b>Comportamiento y entregas</b> <span className="mute">{p.periodName}</span>
+      <div className="tiles">
+        <div className="tile"><span>Se portó bien</span><b className="good">{r.pos}</b></div>
+        <div className="tile"><span>Se portó mal</span><b className={r.neg ? 'warn' : ''}>{r.neg}</b></div>
+        <div className="tile"><span>Entregas tarde</span><b className={r.late.length ? 'warn' : ''}>{r.late.length}</b></div>
+      </div>
+      {r.counts.length > 0 && <div className="chips">{r.counts.map((c) => <span key={c.id} className={'chip obs ' + (c.sign > 0 ? 'pos' : 'neg')}>{c.sign > 0 ? '+' : '−'} {c.label} · {c.n}</span>)}</div>}
+      {r.late.length > 0 && (
+        <>
+          <p className="ink2"><b>Entregó tarde</b></p>
+          <ul>{r.late.map((a) => <li key={a.id}>{a.title}{a.date ? ` (entrega ${dm(a.date)})` : ''}{!p.termId ? ` · ${termName(a.termId)}` : ''}</li>)}</ul>
+        </>
+      )}
+      {r.days.length > 0 ? (
+        <details>
+          <summary>Día a día ({r.days.length} {r.days.length === 1 ? 'sesión' : 'sesiones'} con marcas)</summary>
+          {r.days.map((d) => (
+            <div className="issue" key={d.date + d.slot}>
+              <b>{dm(d.date)}</b>
+              <span>{d.good.map((x, i) => <span key={'g' + i} className="good">+ {x} </span>)}{d.bad.map((x, i) => <span key={'b' + i} className="warn">− {x} </span>)}</span>
+            </div>
+          ))}
+        </details>
+      ) : <p className="mute">Sin observaciones del aula{p.range?.start ? ' en estas fechas' : ''}. Se marcan al pasar lista.</p>}
     </div>
   );
 }

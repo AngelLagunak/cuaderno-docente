@@ -95,3 +95,41 @@ export function obsGrade(subject: Subject, rows: Attendance[], studentId: string
 export function lateCount(acts: Activity[], sg: StudentGrades): number {
   return acts.filter((a) => !a.deleted && !a.formative && sg.byActivity.get(a.id)?.late).length;
 }
+
+export interface ConductLog {
+  /** Totales de cada aspecto observado (los que tienen alguna marca). */
+  counts: { id: string; label: string; sign: 1 | -1; n: number }[];
+  pos: number;
+  neg: number;
+  /** Cada sesión con alguna marca: fecha, hora y lo marcado. */
+  days: { date: string; slot: string; good: string[]; bad: string[] }[];
+  /** Actividades entregadas fuera de plazo. */
+  late: Activity[];
+}
+
+/**
+ * Comportamiento y entregas de un alumno: marcas de observación del aula (buenas y malas, por fechas) y entregas
+ * tarde. `from`/`to` (AAAA-MM-DD) limitan las fechas; `termId`, las actividades.
+ */
+export function conductLog(subject: Subject, rows: Attendance[], acts: Activity[], sg: StudentGrades, studentId: string, opt: { from?: string; to?: string; termId?: string } = {}): ConductLog {
+  const aspects = subject.config.observations ?? defaultObservations();
+  const byId = new Map(aspects.map((a) => [a.id, a]));
+  const n = new Map<string, number>();
+  const days: ConductLog['days'] = [];
+  for (const r of rows) {
+    if (r.deleted || r.studentId !== studentId || (opt.from && r.date < opt.from) || (opt.to && r.date > opt.to)) continue;
+    const good: string[] = [], bad: string[] = [];
+    for (const id of r.obs ?? []) {
+      const a = byId.get(id);
+      if (!a) continue;
+      n.set(id, (n.get(id) ?? 0) + 1);
+      (a.sign > 0 ? good : bad).push(a.label);
+    }
+    if (good.length || bad.length) days.push({ date: r.date, slot: r.slot, good, bad });
+  }
+  days.sort((a, b) => b.date.localeCompare(a.date) || a.slot.localeCompare(b.slot, 'es', { numeric: true }));
+  const counts = aspects.filter((a) => n.get(a.id)).map((a) => ({ id: a.id, label: a.label, sign: a.sign, n: n.get(a.id)! }));
+  const late = acts.filter((a) => !a.deleted && !a.formative && (!opt.termId || a.termId === opt.termId) && sg.byActivity.get(a.id)?.late)
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  return { counts, pos: counts.filter((c) => c.sign > 0).reduce((x, c) => x + c.n, 0), neg: counts.filter((c) => c.sign < 0).reduce((x, c) => x + c.n, 0), days, late };
+}

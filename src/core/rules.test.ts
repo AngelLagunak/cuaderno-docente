@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absenceSummary, canImprove, lateCount, obsGrade, outcome, scaleLabel, twoParts } from './rules';
+import { absenceSummary, canImprove, conductLog, lateCount, obsGrade, outcome, scaleLabel, twoParts } from './rules';
 import { indexGrades, noGrades } from './evaluation';
 import type { Activity, Attendance, Grade, Student } from './model';
 import { pa } from '../catalogs/pa';
@@ -128,5 +128,20 @@ describe('obsGrade', () => {
     const a = (id: string, formative?: boolean) => ({ id, formative }) as Activity;
     const sg = indexGrades([{ id: '1', studentId: 's', activityId: 'a1', value: 5, late: true, updatedAt: 0 }, { id: '2', studentId: 's', activityId: 'a2', value: null, late: true, updatedAt: 0 }, { id: '3', studentId: 's', activityId: 'a3', value: 7, updatedAt: 0 }]).get('s')!;
     expect(lateCount([a('a1'), a('a2', true), a('a3')], sg)).toBe(1);
+  });
+});
+
+describe('conductLog', () => {
+  const at = (date: string, obs: string[], studentId = 's1'): Attendance => ({ id: `${studentId}|${date}|1`, studentId, groupId: 'g', date, slot: '1', status: 'P', obs, updatedAt: 0 });
+  it('junta marcas buenas y malas por fecha y las entregas tarde', () => {
+    const acts = [{ id: 'a1', termId: 't1', title: 'Maqueta', date: '2026-10-20' }, { id: 'a2', termId: 't2', title: 'Mural' }] as Activity[];
+    const sg = indexGrades([{ id: '1', studentId: 's1', activityId: 'a1', value: 5, late: true, updatedAt: 0 }, { id: '2', studentId: 's1', activityId: 'a2', value: 5, late: true, updatedAt: 0 }]).get('s1')!;
+    const r = conductLog(PA, [at('2026-10-05', ['part', 'mat']), at('2026-10-07', ['part']), at('2026-10-05', ['comp'], 's2')], acts, sg, 's1', { termId: 't1' });
+    expect(r.pos).toBe(2);
+    expect(r.neg).toBe(1);
+    expect(r.days.map((d) => d.date)).toEqual(['2026-10-07', '2026-10-05']);
+    expect(r.days[1].bad).toHaveLength(1);
+    expect(r.late.map((a) => a.id)).toEqual(['a1']);
+    expect(conductLog(PA, [], acts, sg, 's1').late).toHaveLength(2);
   });
 });

@@ -61,6 +61,8 @@ export interface SubjectConfig {
   observations?: ObsAspect[];
   obsBase?: number;
   obsStep?: number;
+  /** Cada entrega fuera de plazo de la evaluación resta un paso en la nota de dinámica del aula. */
+  obsLate?: boolean;
 }
 
 /** Aspecto observable en clase: suma (+1) o resta (−1) en la nota de dinámica del aula. */

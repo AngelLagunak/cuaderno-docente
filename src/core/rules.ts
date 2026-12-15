@@ -71,7 +71,7 @@ export function canImprove(subject: Subject, overall: Grade | undefined): boolea
  * Nota de dinámica del aula a partir de las observaciones marcadas al pasar lista entre dos fechas:
  * base (6 por defecto) + paso (0,5) por cada marca positiva − paso por cada negativa, entre 0 y 10.
  */
-export function obsGrade(subject: Subject, rows: Attendance[], studentId: string, from = '', to = '') {
+export function obsGrade(subject: Subject, rows: Attendance[], studentId: string, from = '', to = '', late = 0) {
   const aspects = subject.config.observations ?? defaultObservations();
   const sign = new Map(aspects.map((a) => [a.id, a.sign]));
   const counts: Record<string, number> = {};
@@ -85,6 +85,13 @@ export function obsGrade(subject: Subject, rows: Attendance[], studentId: string
       if (sg > 0) pos++; else neg++;
     }
   }
+  // Entregas tarde: cuentan como marcas negativas si la materia lo indica.
+  if (subject.config.obsLate) neg += late;
   const base = subject.config.obsBase ?? 6, step = subject.config.obsStep ?? 0.5;
-  return { value: Math.min(10, Math.max(0, round(base + step * (pos - neg), 2)!)), pos, neg, counts };
+  return { value: Math.min(10, Math.max(0, round(base + step * (pos - neg), 2)!)), pos, neg, counts, late };
+}
+
+/** Entregas fuera de plazo de un alumno en esas actividades (las calificables). */
+export function lateCount(acts: Activity[], sg: StudentGrades): number {
+  return acts.filter((a) => !a.deleted && !a.formative && sg.byActivity.get(a.id)?.late).length;
 }

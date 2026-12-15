@@ -245,7 +245,7 @@ export function Notebook({ subject, focusAct, onProgress, onStudent }: { subject
   const termVals = students.map((s) => termResult(subject, acts, sgOf(s), term.id, curr).value);
   const withVal = termVals.filter((v): v is number => v != null);
   const missing = students.reduce((n, s) => n + termActs.filter((a) => !a.formative && activityBase(a, sgOf(s)) == null).length, 0);
-  const openAct = (a: Activity, s?: Student) => { setActId(a.id); setView('act'); setMode(a.teams?.length && !s ? 'teams' : 'one'); if (s) setStuIdx(students.findIndex((x) => x.id === s.id)); window.scrollTo(0, 0); };
+  const openAct = (a: Activity, s?: Student) => { setActId(a.id); setView('act'); setMode(a.teams?.length && !s ? 'teams' : a.fromObs && !s ? 'list' : 'one'); if (s) setStuIdx(students.findIndex((x) => x.id === s.id)); window.scrollTo(0, 0); };
   const menu: [string, () => void, boolean?][] = [
     ...(group.classroomCourseId && linked > 0 ? [['Traer notas de Classroom', () => pullAll(), busy] as [string, () => void, boolean]] : []),
     ['Importar notas (CSV o Excel)', () => setImp(!imp)],
@@ -291,7 +291,7 @@ export function Notebook({ subject, focusAct, onProgress, onStudent }: { subject
 
       {students.length > 0 && acts.length > 0 && view === 'act' && act && (
         <div className="row">
-          <select aria-label="Actividad" value={act.id} onChange={(e) => { setActId(e.target.value); const n = acts.find((a) => a.id === e.target.value); if (mode === 'teams' || n?.teams?.length) setMode(n?.teams?.length ? 'teams' : 'one'); }}>
+          <select aria-label="Actividad" value={act.id} onChange={(e) => { setActId(e.target.value); const n = acts.find((a) => a.id === e.target.value); if (n?.teams?.length) setMode('teams'); else if (n?.fromObs) setMode('list'); else if (mode === 'teams') setMode('one'); }}>
             {acts.map((a) => <option key={a.id} value={a.id}>{a.title} · {subject.terms.find((t) => t.id === a.termId)?.name}</option>)}
           </select>
           <div className="seg" role="group" aria-label="Modo">
@@ -381,7 +381,7 @@ export function Notebook({ subject, focusAct, onProgress, onStudent }: { subject
               <PushGrades act={act} group={group} students={students} grades={grRaw ?? []} onMsg={setMsg} />
             </div>
           )}
-          {act.fromObs && <ObsPanel subject={subject} group={group} act={act} students={students} att={(atRaw ?? []).filter((r) => !r.deleted)} sgOf={sgOf} onMsg={setMsg} />}
+          {act.fromObs && <ObsPanel subject={subject} group={group} act={act} acts={acts} students={students} att={(atRaw ?? []).filter((r) => !r.deleted)} sgOf={sgOf} onMsg={setMsg} />}
           {act.rubric && <RubricMap key={act.id + (act.updatedAt ?? 0)} subject={subject} act={act} nodes={nodes} links={curr.links} onResult={(r) => finish(r, ' con el nuevo emparejamiento')} />}
           {students.map((s) => {
             const g = sgOf(s).byActivity.get(act.id);

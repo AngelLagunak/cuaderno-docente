@@ -47,6 +47,14 @@ export function Attendance({ subject, preset }: { subject: Subject; preset?: { d
   const students = (stRaw ?? []).filter((s) => !s.deleted).sort((a, b) => (a.lastName + a.firstName).localeCompare(b.lastName + b.firstName, 'es'));
   const recRaw = useLiveQuery(() => (group ? db.attendance.where('groupId').equals(group.id).toArray() : []), [group?.id]);
   const recs = (recRaw ?? []).filter((r) => !r.deleted);
+  // Entregas tarde (marca T del Cuaderno), para el resumen de la dinámica del aula.
+  const lateRaw = useLiveQuery(async () => {
+    if (!group) return [];
+    const acts = (await db.activities.where('groupId').equals(group.id).toArray()).filter((a) => !a.deleted && !a.formative);
+    const gr = acts.length ? await db.grades.where('activityId').anyOf(acts.map((a) => a.id)).toArray() : [];
+    const byId = new Map(acts.map((a) => [a.id, a]));
+    return gr.filter((g) => g.late && !g.deleted && !g.nodeId).map((g) => ({ studentId: g.studentId, date: byId.get(g.activityId)?.date ?? '', title: byId.get(g.activityId)?.title ?? '' }));
+  }, [group?.id]);
   const byKey = new Map(recs.map((r) => [r.id, r]));
   const key = (s: Student, d = date, sl = slot) => `${s.id}|${d}|${sl}`;
   const sessionHeld = students.some((s) => byKey.has(key(s)));
@@ -119,6 +127,16 @@ export function Attendance({ subject, preset }: { subject: Subject; preset?: { d
     return c;
   };
   const pct = (n: number) => (base > 0 ? (n / base) * 100 : 0);
+  const aspectsAll = subject.config.observations ?? defaultObservations();
+  const signOf = new Map(aspectsAll.map((a) => [a.id, a.sign]));
+  /** Marcas de observación (+ y −, con el detalle) y entregas tarde del alumno en las fechas elegidas. */
+  const obsOf = (s: Student) => {
+    const n: Record<string, number> = {};
+    let pos = 0, neg = 0;
+    for (const r of inRange) if (r.studentId === s.id) for (const id of r.obs ?? []) { const sg = signOf.get(id); if (!sg) continue; n[id] = (n[id] ?? 0) + 1; if (sg > 0) pos++; else neg++; }
+    const late = (lateRaw ?? []).filter((x) => x.studentId === s.id && (!x.date || ((!from || x.date >= from) && (!to || x.date <= to))));
+    return { pos, neg, late, detail: aspectsAll.filter((a) => n[a.id]).map((a) => `${a.sign > 0 ? '+' : '−'} ${a.label}: ${n[a.id]}`).join('\n') };
+  };
 
   function exportSessions() {
     const head = ['Apellidos', 'Nombre', 'NIA', ...sessions.map((x) => { const [d, sl] = x.split('|'); return `${dmy(d)} h${sl}`; }), 'Ausencias', 'Justificadas', 'Retrasos'];
@@ -229,7 +247,7 @@ export function Attendance({ subject, preset }: { subject: Subject; preset?: { d
           </p>
           <div className="tw">
             <table className="t">
-              <thead><tr><th>Alumno</th><th>A</th><th>J</th><th>R</th><th>% inj.</th></tr></thead>
+              <thead><tr><th>Alumno</th><th>A</th><th>J</th><th>R</th><th>% inj.</th><th title="Observaciones positivas">+</th><th title="Observaciones negativas">−</th><th title="Entregas fuera de plazo (marca T del Cuaderno)">Tarde</th></tr></thead>
               <tbody>
                 {students.map((s) => {
                   const c = counts(s);
@@ -240,6 +258,11 @@ export function Attendance({ subject, preset }: { subject: Subject; preset?: { d
                       <td>{s.lastName}, {s.firstName}</td>
                       <td className={warn ? 'warn' : ''}>{c.A}</td><td>{c.J}</td><td>{c.R}</td>
                       <td className={'sum' + (warn ? ' warn' : '')}>{p.toFixed(1).replace('.', ',')}{warn ? ' ⚠' : ''}</td>
+                      {(() => { const o = obsOf(s); return <>
+                        <td title={o.detail}>{o.pos || '·'}</td>
+                        <td title={o.detail} className={o.neg ? 'warn' : ''}>{o.neg || '·'}</td>
+                        <td title={o.late.map((x) => x.title).join('\n')}>{o.late.length || '·'}</td>
+                      </>; })()}
                     </tr>
                   );
                 })}
@@ -250,6 +273,7 @@ export function Attendance({ subject, preset }: { subject: Subject; preset?: { d
             <button onClick={exportSessions} disabled={!sessions.length}>Exportar por sesión (CSV)</button>
             <button onClick={exportWeekly} disabled={!sessions.length}>Exportar resumen semanal (CSV)</button>
           </div>
+          <p className="mute">+ y −: observaciones del aula marcadas al pasar lista (pasa el dedo o el ratón por encima para ver el detalle). Tarde: entregas fuera de plazo marcadas con T en el Cuaderno. La nota de dinámica del aula sale de aquí en las actividades «Nota desde las observaciones».</p>
           <p className="mute">La pérdida de evaluación continua la marcas tú en Cuaderno → Final (la app solo avisa).</p>
         </>
       )}

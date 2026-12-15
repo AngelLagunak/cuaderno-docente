@@ -156,6 +156,7 @@ export function Config({ subject }: { subject: Subject }) {
         <div className="row"><button className="small" onClick={() => setObs([...obs, { id: 'o' + Date.now().toString(36), label: 'Nueva observación', sign: 1 }])}>+ Observación</button></div>
         <label>Nota base (sin marcas) <input className="num" type="number" min={0} max={10} step="0.5" value={d.config.obsBase ?? 6} onChange={(e) => cfg({ obsBase: num(e.target.value, 6) })} /></label>
         <label>Paso por marca <input className="num" type="number" min={0} max={10} step="0.25" value={d.config.obsStep ?? 0.5} onChange={(e) => cfg({ obsStep: num(e.target.value, 0.5) })} /></label>
+        <label><input type="checkbox" checked={!!d.config.obsLate} onChange={(e) => cfg({ obsLate: e.target.checked || undefined })} /> Cada entrega tarde (marca T en el Cuaderno) resta un paso en la dinámica del aula de esa evaluación</label>
       </div></details>
 
       <details className="card sect"><summary>Estructura curricular (avanzado)</summary>

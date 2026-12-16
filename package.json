@@ -13,15 +13,15 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/inter": "5.3.2",
     "@xyflow/react": "12.12.1",
     "dexie": "^4.0.8",
     "dexie-react-hooks": "^4.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "read-excel-file": "9.3.20",
-    "recharts": "^3.11.2",
-    "write-excel-file": "4.1.1"
+    "read-excel-file": "9.3.26",
+    "recharts": "^3.11.3",
+    "write-excel-file": "4.1.13"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
